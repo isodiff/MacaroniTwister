@@ -33,7 +33,15 @@ _- jak się uda: Integracja z zewnętrznym API dostarczającym metadane muzyczne
 - wyświetlanie okładek albumów i wykonawców oraz uzupełnianie brakujących danych (MusicBrainz)
 - Customizacja profilu użytkownika (statystyki, profilowe, itp.)
 
+
 ## Przykładowy element Data Science
 - System rekomendacji piosenek na podstawie ocen użytkownika oraz podobieństwa gatunków i wykonawców (uwzględnia gatunek, tempo, język, oceny, długość, wykonawca).
 - Grupowanie utworów (klasteryzacja) na podstawie ich cech muzycznych (np. tempo,  gatunek).
 - Analiza preferencji muzycznych użytkowników i identyfikowanie trendów oraz najpopularniejszych gatunków w czasie.
+
+
+# Podział obowiązków (wstępnie)
+- Michał Gryc - HTML/CSS, pobieranie bazy danych z zewnętrznego API (pomoc z bazą danych)
+- Bogdan Cimoch - tworzenie bazy danych
+- Kacper Arendt - wstępnie struktura Django
+- Szymon Jakubecki - wstępnie struktura FastAPI
