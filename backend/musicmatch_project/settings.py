@@ -1,7 +1,3 @@
-"""
-Django settings for MusicMatch project (Etap 1 — szkielet konfiguracyjny).
-"""
-
 from pathlib import Path
 import os
 
@@ -29,9 +25,7 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     "django_filters",
     "drf_spectacular",
-    # Local apps
-    # "catalog",
-    # "analytics",
+    # Local apps (dodawane w kolejnych paczkach: catalog, analytics)
 ]
 
 MIDDLEWARE = [
@@ -50,7 +44,7 @@ ROOT_URLCONF = "musicmatch_project.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR.parent / "frontend"],
+        "DIRS": [],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -66,7 +60,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "musicmatch_project.wsgi.application"
 ASGI_APPLICATION = "musicmatch_project.asgi.application"
 
-# Database — SQLite (Django ORM dla katalogu i modułu analitycznego)
+# Database — SQLite (Django ORM)
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -87,7 +81,7 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [BASE_DIR.parent / "frontend"]
+STATICFILES_DIRS = []
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
