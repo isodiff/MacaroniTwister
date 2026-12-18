@@ -1,3 +1,7 @@
+"""
+Django settings for MusicMatch project.
+"""
+
 from pathlib import Path
 import os
 
@@ -25,7 +29,8 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     "django_filters",
     "drf_spectacular",
-    # Local apps (dodawane w kolejnych paczkach: catalog, analytics)
+    # Local apps
+    "catalog.apps.CatalogConfig",
 ]
 
 MIDDLEWARE = [

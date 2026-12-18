@@ -1,3 +1,7 @@
+"""
+URL configuration for MusicMatch Django backend
+"""
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -12,7 +16,7 @@ def health_check(request):
         {
             "status": "ok",
             "service": "musicmatch-django-backend",
-            "modules": [],
+            "modules": ["catalog"],
         }
     )
 
