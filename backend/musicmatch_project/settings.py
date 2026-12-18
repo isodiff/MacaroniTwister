@@ -1,3 +1,7 @@
+"""
+Django settings for MusicMatch project (Etap 1 — szkielet konfiguracyjny).
+"""
+
 from pathlib import Path
 import os
 
@@ -25,7 +29,8 @@ INSTALLED_APPS = [
     "rest_framework.authtoken",
     "django_filters",
     "drf_spectacular",
-    # Local apps (dodawane w kolejnych paczkach: catalog, analytics)
+    # Local apps
+    "catalog.apps.CatalogConfig",
 ]
 
 MIDDLEWARE = [
@@ -60,7 +65,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "musicmatch_project.wsgi.application"
 ASGI_APPLICATION = "musicmatch_project.asgi.application"
 
-# Database — SQLite (Django ORM)
+# Database — SQLite (Django ORM dla katalogu i modułu analitycznego)
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
