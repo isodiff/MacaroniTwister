@@ -1,7 +1,3 @@
-"""
-Django settings for MusicMatch project.
-"""
-
 from pathlib import Path
 import os
 
@@ -50,7 +46,7 @@ ROOT_URLCONF = "musicmatch_project.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR.parent / "frontend"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -66,7 +62,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "musicmatch_project.wsgi.application"
 ASGI_APPLICATION = "musicmatch_project.asgi.application"
 
-# Database — SQLite (Django ORM)
+# Database - SQLite 
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
@@ -87,13 +83,13 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "/static/"
-STATICFILES_DIRS = []
+STATICFILES_DIRS = [BASE_DIR.parent / "frontend"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# CORS — komunikacja z frontendem (HTML/JS Fetch API)
+# CORS - komunikacja z frontendem 
 CORS_ALLOW_ALL_ORIGINS = DEBUG
 
 # Django REST Framework
