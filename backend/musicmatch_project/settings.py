@@ -65,7 +65,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "musicmatch_project.wsgi.application"
 ASGI_APPLICATION = "musicmatch_project.asgi.application"
 
-# Database — SQLite (Django ORM dla katalogu i modułu analitycznego)
+# Database — SQLite (Django ORM)
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
