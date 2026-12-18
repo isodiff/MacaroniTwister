@@ -1,5 +1,5 @@
 """
-Django settings for MusicMatch project (Etap 1 — szkielet konfiguracyjny).
+Django settings for MusicMatch project.
 """
 
 from pathlib import Path
