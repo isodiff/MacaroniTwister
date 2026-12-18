@@ -30,7 +30,8 @@ INSTALLED_APPS = [
     "django_filters",
     "drf_spectacular",
     # Local apps
-    "catalog.apps.CatalogConfig",
+    "catalog",
+    "analytics",
 ]
 
 MIDDLEWARE = [
