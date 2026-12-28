@@ -4,7 +4,7 @@ from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction 
-from .models import UserProfile
+from .models import UserProfile, Genre
 
 User = get_user_model()
 
@@ -31,3 +31,8 @@ class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserProfile
         fields = ["username", "email", "bio", "avatar_url", "favorite_genres", "created_at"]
+
+class GenreSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Genre
+        fields = ["id", "name", "description"]

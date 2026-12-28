@@ -5,11 +5,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer
-from drf_spectacular.utils import OpenApiResponse
+from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer, GenreSerializer
+from drf_spectacular.utils import OpenApiResponse, extend_schema_view
 from drf_spectacular.types import OpenApiTypes
 from django.contrib.auth import authenticate
-from .models import UserProfile
+from .models import UserProfile, Genre
+from .permissions import IsAdminOrReadOnly
 
 # Create your views here.
 
@@ -103,3 +104,29 @@ class ProfileView(generics.RetrieveUpdateAPIView): #na razie tylko podgląd i ed
     def get_object(self):
         profile, created = UserProfile.objects.get_or_create(user=self.request.user)
         return profile
+
+@extend_schema_view(
+    get=extend_schema(tags=["genres"]),
+    post=extend_schema(tags=["genres"], responses={
+        201: OpenApiResponse(
+                response=GenreSerializer,
+                description="Dodanie gatunku (tylko administrator)"
+            ),
+        400: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Brakująca lub zajęta nazwa"
+            ),
+        401: OpenApiResponse(
+                response=OpenApiTypes.OBJECT,
+                description="Brak tokenu"
+            ),
+        403: OpenApiResponse(
+                    response=OpenApiTypes.OBJECT,
+                    description="Brak dostępu jako zwykły użytkownik (dostęp tylko jako admin)"
+                )
+})
+)
+class GenreListView(generics.ListCreateAPIView):
+    queryset = Genre.objects.all()
+    serializer_class = GenreSerializer
+    permission_classes = [IsAdminOrReadOnly]
