@@ -41,3 +41,4 @@ class ArtistSerializer(serializers.ModelSerializer):
     class Meta:
         model = Artist
         fields = ["id", "name", "bio", "country", "image_url"]
+
