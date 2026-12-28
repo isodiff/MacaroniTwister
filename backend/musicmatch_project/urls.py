@@ -30,6 +30,7 @@ urlpatterns = [
     path("api/health/", health_check, name="health-check"),
     # Dokumentacja OpenAPI / Swagger UI (dla całego API MusicMatch)
     path("api/", include("analytics.urls")),
+    path("api/", include("catalog.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
 ]

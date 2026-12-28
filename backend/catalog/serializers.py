@@ -1,0 +1,21 @@
+# serializer będzie sprawdzał przychodzący JSON i zamieniał go na obiekt w bazie, a potem z powrotem na JSON (będzie sprawdzał rejestrację nowego użytkownika)
+
+from rest_framework import serializers
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction 
+from .models import UserProfile
+
+User = get_user_model()
+
+class RegisterSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(write_only=True, validators=[validate_password])
+    class Meta:
+        model = User
+        fields = ["id", "username", "email", "password"]
+
+    @transaction.atomic
+    def create(self, validate_data):
+        user = User.objects.create_user(**validate_data)
+        UserProfile.objects.create(user=user)
+        return user
