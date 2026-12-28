@@ -5,10 +5,11 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import RegisterSerializer, LoginSerializer
+from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer
 from drf_spectacular.utils import OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
 from django.contrib.auth import authenticate
+from .models import UserProfile
 
 # Create your views here.
 
@@ -77,3 +78,28 @@ class LogoutView(APIView):
     def post(self, request):
         Token.objects.filter(user=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema(
+    tags=["auth"],
+    responses={
+        200: OpenApiResponse(
+            response=ProfileSerializer,
+            description="Pokazanie lub edycja mojego profilu (przy poprawnym tokenie)"),
+        400: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Niepoprawne dane"
+        ),
+        401: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Brak tokenu lub zły token"
+        )
+})
+class ProfileView(generics.RetrieveUpdateAPIView): #na razie tylko podgląd i edycja profilu (bez statystyk bo to ktoś inny robi)
+    serializer_class = ProfileSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ["get", "patch"]
+
+    def get_object(self):
+        profile, created = UserProfile.objects.get_or_create(user=self.request.user)
+        return profile
