@@ -19,3 +19,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         user = User.objects.create_user(**validate_data)
         UserProfile.objects.create(user=user)
         return user
+
+class LoginSerializer(serializers.Serializer): #tu zwykły Serializer a nie Model bo nic nie tworzymy tylko sprawdzamy (Model odrzucałby każde istniejące konto)
+    username = serializers.CharField()
+    password = serializers.CharField(write_only=True)

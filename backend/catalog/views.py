@@ -1,10 +1,14 @@
 from django.shortcuts import render
 from drf_spectacular.utils import extend_schema
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.permissions import AllowAny
-from .serializers import RegisterSerializer
+from rest_framework.authtoken.models import Token
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from .serializers import RegisterSerializer, LoginSerializer
 from drf_spectacular.utils import OpenApiResponse
 from drf_spectacular.types import OpenApiTypes
+from django.contrib.auth import authenticate
 
 # Create your views here.
 
@@ -21,3 +25,35 @@ class RegisterView(generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [AllowAny]
     authentication_classes = []
+
+@extend_schema(
+    tags=["auth"],
+    request=LoginSerializer,
+    responses={
+        200: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Poprawne logowanie"),
+        400: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Niepoprawne dane logowania (brak loginu lub hasła)"
+        ),
+        401: OpenApiResponse(
+            response=OpenApiTypes.OBJECT,
+            description="Niepoprawne dane logowania (niepoprawny login lub hasło) lub nieistniejące konto"
+        )
+})
+class LoginView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = authenticate(request, **serializer.validated_data)
+        if user is None:
+            return Response(
+                {"detail": "Nieprawidłowy login lub hasło"},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        token, created = Token.objects.get_or_create(user=user)
+        return Response({"token": token.key})
