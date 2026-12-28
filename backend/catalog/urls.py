@@ -7,6 +7,9 @@ urlpatterns = [
     path("auth/register/", views.RegisterView.as_view(), name="register"),
     path("auth/login/", views.LoginView.as_view(), name="login"),
     path("auth/logout/", views.LogoutView.as_view(), name="logout"),
-    path("profile/", views.ProfileView.as_view(), name="profile"),
+    path("profile/", views.ProfileView.as_view(), name="profile"), #tu ktoś musi zrobić statystyki profilu
     path("genres/", views.GenreListView.as_view(), name="genres"),
+    path("artists/", views.ArtistListView.as_view(), name="artists"),
+    path("artists/<int:pk>/", views.ArtistDetailView.as_view(), name="artist-details"),
+    # tu ktoś ma zrobić /api/artists/{id}/follow/
 ]

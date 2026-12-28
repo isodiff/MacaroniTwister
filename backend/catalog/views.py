@@ -5,11 +5,11 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer, GenreSerializer
+from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer, GenreSerializer, ArtistSerializer
 from drf_spectacular.utils import OpenApiResponse, extend_schema_view
 from drf_spectacular.types import OpenApiTypes
 from django.contrib.auth import authenticate
-from .models import UserProfile, Genre
+from .models import UserProfile, Genre, Artist
 from .permissions import IsAdminOrReadOnly
 
 # Create your views here.
@@ -129,4 +129,41 @@ class ProfileView(generics.RetrieveUpdateAPIView): #na razie tylko podgląd i ed
 class GenreListView(generics.ListCreateAPIView):
     queryset = Genre.objects.all()
     serializer_class = GenreSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+class ArtistListView(generics.ListCreateAPIView):
+    queryset = Artist.objects.all()
+    serializer_class = ArtistSerializer
+    permission_classes = [IsAdminOrReadOnly]
+    search_fields = ["name"]
+    filterset_fields = ["country"]
+
+BAD_REQUEST_400 = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="Niepoprawne dane"
+)
+UNAUTHORIZED_401 = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="Brak poprawnego uwierzytelniania"
+)
+FORBIDDEN_403 = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="Brak dostępu (brak uprawnień)"
+)
+NOT_FOUND_404 = OpenApiResponse(
+    response=OpenApiTypes.OBJECT,
+    description="Nie znaleniono zasobu"
+)
+
+
+@extend_schema_view(
+    get=extend_schema(tags=["artists"]),
+    post=extend_schema(tags=["artists"], responses={201: ArtistSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403}),
+    put=extend_schema(tags=["artists"], responses={200: ArtistSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404}),
+    patch=extend_schema(tags=["artists"], responses={200: ArtistSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404}),
+    delete=extend_schema(tags=["artists"], responses={204: OpenApiResponse(description="Usunięto artystę"), 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404})
+    )
+class ArtistDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Artist.objects.all()
+    serializer_class = ArtistSerializer
     permission_classes = [IsAdminOrReadOnly]
