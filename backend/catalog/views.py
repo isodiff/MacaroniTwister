@@ -5,13 +5,13 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer, GenreSerializer, ArtistSerializer, AlbumSerializer
+from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer, GenreSerializer, ArtistSerializer, AlbumSerializer, TrackSerializer
 from drf_spectacular.utils import OpenApiResponse, extend_schema_view
 from drf_spectacular.types import OpenApiTypes
 from django.contrib.auth import authenticate
-from .models import UserProfile, Genre, Artist, Album
+from .models import Track, UserProfile, Genre, Artist, Album
 from .permissions import IsAdminOrReadOnly
-from .filters import AlbumFilter
+from .filters import AlbumFilter, TrackFilter
 
 # Create your views here.
 
@@ -192,4 +192,27 @@ class AlbumListView(generics.ListCreateAPIView):
 class AlbumDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Album.objects.select_related("artist")
     serializer_class = AlbumSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+@extend_schema_view(
+    get=extend_schema(tags=["tracks"]),
+    post=extend_schema(tags=["tracks"], responses={201: TrackSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403})
+)
+class TrackListView(generics.ListCreateAPIView):
+    queryset = Track.objects.select_related("artist", "album", "genre").prefetch_related("featured_artists")
+    serializer_class = TrackSerializer
+    permission_classes = [IsAdminOrReadOnly]
+    filterset_class = TrackFilter
+    search_fields = ["title", "artist__name", "album__title"]
+    ordering_fields = ["release_year", "duration_sec", "created_at", "title"]
+
+@extend_schema_view(
+    get=extend_schema(tags=["tracks"], responses={200: TrackSerializer, 404: NOT_FOUND_404}),
+    put=extend_schema(tags=["tracks"], responses={200: TrackSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404}),
+    patch=extend_schema(tags=["tracks"], responses={200: TrackSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404}),
+    delete=extend_schema(tags=["tracks"], responses={204: OpenApiResponse(description="Usunięto utwór"), 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404})
+    )
+class TrackDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Track.objects.select_related("artist", "album", "genre").prefetch_related("featured_artists")
+    serializer_class = TrackSerializer
     permission_classes = [IsAdminOrReadOnly]

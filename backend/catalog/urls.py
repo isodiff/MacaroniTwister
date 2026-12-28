@@ -14,4 +14,7 @@ urlpatterns = [
     # tu ktoś ma zrobić /api/artists/{id}/follow/
     path("albums/", views.AlbumListView.as_view(), name="albums"),
     path("albums/<int:pk>/", views.AlbumDetailView.as_view(), name="albums-details"),
+    path("tracks/", views.TrackListView.as_view(), name="tracks"),
+    path("tracks/<int:pk>/", views.TrackDetailView.as_view(), name="tracks-details"),
+    #/api/tracks/{id}/enrich-musicbrainz/ to nie ja, ktoś miał to robić
 ]
