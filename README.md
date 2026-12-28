@@ -67,9 +67,11 @@ erDiagram
     AUTH_USER ||--o{ PLAYLIST : "tworzy"
     AUTH_USER ||--o{ FOLLOWED_ARTIST : "obserwuje"
 
+    USER_PROFILE }o--o{ GENRE : "ulubione gatunki"
     GENRE ||--o{ TRACK : "klasyfikuje"
     ARTIST ||--o{ ALBUM : "wydaje"
     ARTIST ||--o{ TRACK : "wykonuje"
+    ARTIST }o--o{ TRACK : "występuje gościnnie"
     ARTIST ||--o{ FOLLOWED_ARTIST : "jest obserwowany"
 
     ALBUM ||--o{ TRACK : "zawiera"
@@ -85,7 +87,6 @@ erDiagram
         int user_id FK "UNIQUE"
         string bio
         string avatar_url
-        string favorite_genres
         datetime created_at
     }
 
@@ -101,7 +102,6 @@ erDiagram
         string country
         string bio
         string image_url
-        string musicbrainz_id "NULLABLE"
     }
 
     ALBUM {
@@ -110,7 +110,6 @@ erDiagram
         int artist_id FK
         int release_year
         string cover_url
-        string musicbrainz_id "NULLABLE"
     }
 
     TRACK {
@@ -122,11 +121,9 @@ erDiagram
         int release_year
         int duration_sec
         float tempo_bpm "NULLABLE (Data Science)"
-        string language "np. pl, en"
-        text lyrics_or_description
-        string external_url "link YouTube/Spotify/MB"
-        string preview_url "opcjonalny audio preview"
-        string musicbrainz_id "NULLABLE"
+        string lanuage "np. pl, en"
+        text lyrics
+        string song_url "link YouTube/Spotify/MB"
         datetime created_at
     }
 
@@ -182,7 +179,8 @@ erDiagram
 - **`PLAYLIST`**: dla każdego użytkownika automatycznie utrzymywane są specjalne playlisty systemowe typu `favorites` ("Ulubione") oraz `listen_later` ("Do przesłuchania później").
 - Wystawienie lub aktualizacja oceny `score >= 4` automatycznie dodaje utwór do playlisty `favorites` danego użytkownika.
 - **`REVIEW`**: ograniczenie `CHECK` - recenzja dotyczy albo `track_id`, albo `album_id` (dokładnie jedno z pól jest ustawione).
-- **Cechy pod Data Science (`TRACK`)**: `genre_id`, `tempo_bpm`, `language`, `duration_sec`, `release_year`, `artist_id` + historia ocen `RATING` stanowią zbiór wejściowy dla silnika rekomendacji i klasteryzacji K-Means w aplikacji Django `analytics`.
+- **`GENRE`**: nie można usunąć gatunku, do którego są przypisane utwory.
+- **Cechy pod Data Science (`TRACK`)**: `genre_id`, `tempo_bpm`, `lanuage`, `duration_sec`, `release_year`, `artist_id` + historia ocen `RATING` stanowią zbiór wejściowy dla silnika rekomendacji i klasteryzacji K-Means w aplikacji Django `analytics`.
 
 ---
 ## 7. Lista endpointów API
