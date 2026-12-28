@@ -1,12 +1,6 @@
-from django.conf import settings
+from django.db import connection
 
 
 def is_database_ready() -> bool:
-    """Sprawdza, czy skonfigurowany plik bazy danych SQLite istnieje."""
-    db_path = settings.DATABASES["default"]["NAME"]
-    try:
-        return db_path.exists()
-    except AttributeError:
-        from pathlib import Path
-
-        return Path(db_path).exists()
+    """Sprawdza, czy w bazie istnieje tabela (czyli czy baza danych jest gotowa do użycia i czy wykonano migracje)."""
+    return "catalog_track" in connection.introspection.table_names()
