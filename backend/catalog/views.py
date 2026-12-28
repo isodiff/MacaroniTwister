@@ -5,12 +5,13 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer, GenreSerializer, ArtistSerializer
+from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer, GenreSerializer, ArtistSerializer, AlbumSerializer
 from drf_spectacular.utils import OpenApiResponse, extend_schema_view
 from drf_spectacular.types import OpenApiTypes
 from django.contrib.auth import authenticate
-from .models import UserProfile, Genre, Artist
+from .models import UserProfile, Genre, Artist, Album
 from .permissions import IsAdminOrReadOnly
+from .filters import AlbumFilter
 
 # Create your views here.
 
@@ -169,4 +170,26 @@ class ArtistListView(generics.ListCreateAPIView):
 class ArtistDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = Artist.objects.all()
     serializer_class = ArtistSerializer
+    permission_classes = [IsAdminOrReadOnly]
+
+@extend_schema_view(
+    get=extend_schema(tags=["albums"]),
+    post=extend_schema(tags=["albums"], responses={201: AlbumSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403})
+)
+class AlbumListView(generics.ListCreateAPIView):
+    queryset = Album.objects.select_related("artist")
+    serializer_class = AlbumSerializer
+    permission_classes = [IsAdminOrReadOnly]
+    filterset_class = AlbumFilter
+    search_fields = ["title"]
+
+@extend_schema_view(
+    get=extend_schema(tags=["albums"], responses={200: AlbumSerializer, 404: NOT_FOUND_404}),
+    put=extend_schema(tags=["albums"], responses={200: AlbumSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404}),
+    patch=extend_schema(tags=["albums"], responses={200: AlbumSerializer, 400: BAD_REQUEST_400, 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404}),
+    delete=extend_schema(tags=["albums"], responses={204: OpenApiResponse(description="Usunięto album"), 401: UNAUTHORIZED_401, 403: FORBIDDEN_403, 404: NOT_FOUND_404})
+    )
+class AlbumDetailView(generics.RetrieveUpdateDestroyAPIView):
+    queryset = Album.objects.select_related("artist")
+    serializer_class = AlbumSerializer
     permission_classes = [IsAdminOrReadOnly]

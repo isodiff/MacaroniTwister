@@ -4,7 +4,7 @@ from rest_framework import serializers
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction 
-from .models import UserProfile, Genre, Artist
+from .models import UserProfile, Genre, Artist, Album
 
 User = get_user_model()
 
@@ -42,3 +42,8 @@ class ArtistSerializer(serializers.ModelSerializer):
         model = Artist
         fields = ["id", "name", "bio", "country", "image_url"]
 
+class AlbumSerializer(serializers.ModelSerializer):
+    artist_name = serializers.CharField(source="artist.name", read_only=True)
+    class Meta:
+        model = Album
+        fields = ["id", "title", "artist", "artist_name", "release_year", "cover_url"]

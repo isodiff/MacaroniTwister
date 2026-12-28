@@ -12,4 +12,6 @@ urlpatterns = [
     path("artists/", views.ArtistListView.as_view(), name="artists"),
     path("artists/<int:pk>/", views.ArtistDetailView.as_view(), name="artist-details"),
     # tu ktoś ma zrobić /api/artists/{id}/follow/
+    path("albums/", views.AlbumListView.as_view(), name="albums"),
+    path("albums/<int:pk>/", views.AlbumDetailView.as_view(), name="albums-details"),
 ]
