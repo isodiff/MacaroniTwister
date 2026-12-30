@@ -1,3 +1,97 @@
-from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.test import APITestCase
+from .models import UserProfile
 
-# Create your tests here.
+User = get_user_model()
+
+class RegisterTests(APITestCase):
+    def setUp(self):
+        self.url = reverse("catalog:register") #mo : name z urls.py
+        self.data = { #przykladowe dane logowania
+            "username": "Kacper",
+            "email": "kacper123@example.com",
+            "password": "MocneHaslo1!"
+        }
+
+    def test_register_success(self):
+        response = self.client.post(self.url, self.data) #zapytanie wysyła client (wbudowana przeglądarka w APITestCase)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED) #sprawdza czy zwraca 201
+        user = User.objects.get(username="Kacper")
+        self.assertTrue(UserProfile.objects.filter(user=user).exists()) #w nawiasie jest to co sprawdza (czy istnieje UserProfile tego użytkownika)
+        self.assertNotIn("password", response.data) #sprawdza czy nie zwraca hasła w odpowiedzi
+        self.assertTrue(user.check_password(self.data["password"])) #sprawdza czy podane hasło pasuje do hasha hasła w bazie
+
+    def test_register_missing_login(self):
+        del self.data["username"]
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", response.data) #sprawdza czy w odpowiedzi jest błąd usuniętego pola
+
+    def test_register_weak_password(self):
+        self.data["password"] = "123"
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("password", response.data)
+        self.assertEqual(User.objects.count(), 0) #sprawdza czy liczba użytkowników w bazie jest pusta (bo skoro rejestracja się nie udała to jest pusta, bo baza jest na początku pusta)
+
+    def test_register_username_taken(self):#zajęty login
+        User.objects.create_user(username="Kacper", password="JakiesHaslo2&") #create_user a nie create bo create_user hashuje hasło a potem sprawdzane są hashe
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("username", response.data)
+        self.assertEqual(User.objects.count(), 1) #tu jeden bo jest już utworzony jeden uzytkownik i nie da sie dodac drugiego o tej samej nazwie
+
+class LoginTests(APITestCase):
+    def setUp(self):
+        self.url = reverse("catalog:login")
+        self.password = "MocneHaslo2!"
+        self.user = User.objects.create_user(username="Kacper2", password=self.password) #create_user a nie create bo create_user hashuje hasło a potem sprawdzane są hashe
+        self.data = {
+            "username": "Kacper2",
+            "password": self.password
+        }
+
+    def test_login_wrong_password(self): #dobry login, złe hasło
+        self.data["password"] = "ZleHaslo"
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn("token", response.data) #przy złym logowaniu nie tworzy tokenu temu sprawdzamy czy w odp nie ma tokenu
+
+    def test_login_success(self):
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        token = Token.objects.get(user=self.user)
+        self.assertEqual(response.data["token"], token.key)
+
+    def test_login_unknown_user(self):
+        self.data["username"] = "NieMaGo"
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertNotIn("token", response.data)
+
+    def test_login_twice_same_token(self): #dwa takie same tokeny, poprawne dane logowania
+        first = self.client.post(self.url, self.data)
+        second = self.client.post(self.url, self.data)
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        self.assertEqual(first.data["token"], second.data["token"])
+        self.assertEqual(Token.objects.count(), 1) #jeden użytkownik zalogował się dwukrodnie i dostał ten sam token, więc jest jeden w bazie
+
+    def test_login_missing_password(self):
+        del self.data["password"]
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertNotIn("token", response.data)
+        self.assertIn("password", response.data)
