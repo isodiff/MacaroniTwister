@@ -1,0 +1,24 @@
+name: Testy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+      - name: Instalacja bibliotek
+        run: pip install -r requirements.txt
+      - name: Testy
+        working-directory: backend
+        run: python manage.py test catalog
