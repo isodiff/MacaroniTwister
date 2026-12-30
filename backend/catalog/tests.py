@@ -3,7 +3,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
-from .models import UserProfile
+from .models import UserProfile, Genre
 
 User = get_user_model()
 
@@ -119,11 +119,61 @@ class LogoutTests(APITestCase):
         self.assertEqual(Token.objects.count(), 1)
 
     def test_logout_token_stops_working(self):
-        self.client.credentials(HTTP_AUTORIZATION=f"Token {self.token.key}")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
 
         first = self.client.post(self.url) #udane wylogowanie (usuwa token z bazy)
         second = self.client.post(self.url) #używa tokenu, którego nie ma w bazie więc klops
 
-        self.assertEqual(first.status_code, status.HTTP_401_UNAUTHORIZED)
-        self.assertEqual(Token.objects.count(), 1)
+        self.assertEqual(first.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(second.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Token.objects.count(), 0)
 
+
+class ProfileTests(APITestCase):
+    def setUp(self):
+        self.url = reverse("catalog:profile")
+        self.user = User.objects.create_user(username="Kacper_Profil", email="kacper.profil@example.com", password="MocneHasloP!")
+        self.profile = UserProfile.objects.create(user=self.user, bio="Stare bio")
+        self.client.force_authenticate(user=self.user) #pomija token i traktuje mnie jako tą konkretną osobę
+
+    def test_profile_get(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("username", response.data)
+        self.assertIn("bio", response.data)
+        self.assertEqual(response.data["username"], self.user.username)
+        self.assertEqual(response.data["bio"], self.profile.bio)
+
+    def test_profile_guest(self):
+        self.client.force_authenticate(user=None) #jako osoba niezalogowana
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_profile_update_bio(self):
+        response = self.client.patch(self.url, {"bio": "Nowe bio"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.profile.refresh_from_db() #ponowne wczytanie profilu z bazy
+        self.assertEqual("Nowe bio", self.profile.bio)
+
+    def test_profile_favorite_genres(self):
+        genre = Genre.objects.create(name="Rock")
+        response = self.client.patch(self.url, {"favorite_genres": [genre.id]})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn(genre, self.profile.favorite_genres.all())
+
+    def test_profile_unknown_genre(self):
+        response = self.client.patch(self.url, {"favorite_genres": [999]})
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("favorite_genres", response.data)
+
+    def test_profile_username_read_only(self): #nie da się zmienić loginu
+        response = self.client.patch(self.url, {"username": "admin"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK) #pola read only są pomijane bez błędu
+        self.user.refresh_from_db()
+        self.assertEqual("Kacper_Profil", self.user.username)
