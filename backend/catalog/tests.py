@@ -335,3 +335,103 @@ class ArtistTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Artist.objects.filter(id=self.artist.id).exists())
         self.assertEqual(Album.objects.count(), 0)
+
+
+class AlbumTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="Kacper_Albumy")
+        self.admin = User.objects.create_user(username="Admin_Albumy", is_staff=True)
+        self.artist = Artist.objects.create(name="Imagine Dragons", country="US")
+        self.other_artist = Artist.objects.create(name="Bastille", country="UK")
+        self.album = Album.objects.create(title="Night Visions", artist=self.artist, release_year=2012)
+        self.other_album = Album.objects.create(title="Bad Blood", artist=self.other_artist, release_year=2013)
+        self.url = reverse("catalog:albums")
+        self.detail_url = reverse("catalog:albums-details", args=[self.album.id])
+        self.data = {"title": "Evolve", "artist": self.artist.id, "release_year": 2017} 
+
+    def test_album_list_guest(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 2)
+
+    def test_album_search(self):
+        response = self.client.get(self.url, {"search": "night"})
+
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["title"], "Night Visions")
+
+    def test_album_filter_artist(self):
+        response = self.client.get(self.url, {"artist": self.other_artist.id})
+
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["title"], "Bad Blood")
+
+    def test_album_filter_year(self): #filtr year z filters.py
+        response = self.client.get(self.url, {"year": 2012})
+
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["title"], "Night Visions")
+
+    def test_album_create_guest(self):
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Album.objects.count(), 2)
+
+    def test_album_create_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Album.objects.count(), 2)
+
+    def test_album_create_admin(self):#odpowiedź zawiera też nazwe wykonawcy
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["artist_name"], "Imagine Dragons")
+        self.assertTrue(Album.objects.filter(title="Evolve", artist=self.artist).exists())
+
+    def test_album_unknown_artist(self): #nie ma wykonawcy o takim numerze
+        self.client.force_authenticate(user=self.admin)
+        self.data["artist"] = 999
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("artist", response.data)
+
+    def test_album_details(self):
+        response = self.client.get(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["title"], "Night Visions")
+        self.assertEqual(response.data["artist_name"], "Imagine Dragons")
+
+    def test_album_not_found(self):
+        response = self.client.get(reverse("catalog:albums-details", args=[999]))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_album_update_admin(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(self.detail_url, {"release_year": 2015})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.album.refresh_from_db()
+        self.assertEqual(self.album.release_year, 2015)
+
+    def test_album_delete_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Album.objects.count(), 2)
+
+    def test_album_delete_admin(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Album.objects.filter(id=self.album.id).exists())
