@@ -177,3 +177,57 @@ class ProfileTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK) #pola read only są pomijane bez błędu
         self.user.refresh_from_db()
         self.assertEqual("Kacper_Profil", self.user.username)
+
+
+class GenreTests(APITestCase):
+    def setUp(self):
+        self.url = reverse("catalog:genres")
+        self.user = User.objects.create_user(username="Bufon", password="AssdaffNi217h!")
+        self.admin = User.objects.create_user(username="Admin", password="AssdaffNi217hafd!", is_staff=True)
+        self.genre = Genre.objects.create(name="Rock", description="faebjhfds") #jest w bazie
+        self.data = {"name": "Pop", "description": "Jakiś opis"} #dane dopiero do wysłania
+
+    def test_genre_list_guest(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["name"], self.genre.name)
+
+    def test_genre_create_guest(self): #gość nie może dodać gatunku
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Genre.objects.count(), 1)
+
+    def test_genre_create_user(self): #zwykłe konto też nie może
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Genre.objects.count(), 1)
+
+    def test_genre_create_admin(self): #administrator może
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Genre.objects.filter(name="Pop").exists())
+
+    def test_genre_name_taken(self):
+        self.client.force_authenticate(user=self.admin)
+        self.data["name"] = self.genre.name
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("name", response.data)
+        self.assertEqual(Genre.objects.count(), 1)
+
+    def test_genre_missing_name(self): #nazwa jest wymagana
+        self.client.force_authenticate(user=self.admin)
+        del self.data["name"]
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("name", response.data)
+        self.assertEqual(Genre.objects.count(), 1)
