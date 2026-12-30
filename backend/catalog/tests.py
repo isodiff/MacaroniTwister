@@ -3,7 +3,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
-from .models import UserProfile, Genre
+from .models import UserProfile, Genre, Artist, Album
 
 User = get_user_model()
 
@@ -231,3 +231,107 @@ class GenreTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("name", response.data)
         self.assertEqual(Genre.objects.count(), 1)
+
+class ArtistTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="Kacper_Artysci")
+        self.admin = User.objects.create_user(username="Admin_Artysci", is_staff=True)
+        self.artist = Artist.objects.create(name="Imagine Dragons", country="US") #dane w bazie
+        self.other = Artist.objects.create(name="Bastille", country="UK") #dane w bazie
+        self.url = reverse("catalog:artists")
+        self.detail_url = reverse("catalog:artist-details", args=[self.artist.id])
+        self.album = Album.objects.create(title="Evolve", artist=self.artist, release_year=2012)
+        self.data = {"name": "AJR", "country": "US"} #dane dopiero do wysłania
+
+    def test_artist_list_guest(self): #gość widzi obu wykonawców
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 2)
+
+    def test_artist_search(self):
+        response = self.client.get(self.url, {"search": "ima"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["name"], "Imagine Dragons")
+
+    def test_artist_filter_country(self):
+        response = self.client.get(self.url, {"country": "US"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["name"], "Imagine Dragons")
+
+    def test_artist_create_guest(self):
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Artist.objects.count(), 2)
+
+    def test_artist_create_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Artist.objects.count(), 2)
+
+    def test_artist_create_admin(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(Artist.objects.filter(name="AJR", country="US").exists())
+
+    def test_artist_missing_country(self):#kraj jest wymgany
+        self.client.force_authenticate(user=self.admin)
+        del self.data["country"]
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("country", response.data)
+
+    def test_artist_details(self):
+        response = self.client.get(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["name"], self.artist.name)
+
+    def test_artist_not_found(self):
+        response = self.client.get(reverse("catalog:artist-details", args=[999]))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_artist_update_admin(self): #PATCH zmienia tylko wysłane pole
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(self.detail_url, {"bio": "Zespół rockowy"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.artist.refresh_from_db()
+        self.assertEqual(self.artist.bio, "Zespół rockowy")
+        self.assertEqual(self.artist.name, "Imagine Dragons")
+
+    def test_artist_update_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch(self.detail_url, {"name": "Zmieniona"})
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.artist.refresh_from_db()
+        self.assertEqual(self.artist.name, "Imagine Dragons")
+
+    def test_artist_delete_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Artist.objects.filter(id=self.artist.id).exists())
+        self.assertTrue(Album.objects.filter(id=self.album.id).exists())
+
+    def test_artist_delete_admin(self):#razem z wykonawcą znikają jego albumy
+        Album.objects.create(title="Evolve", artist=self.artist, release_year=2017)
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Artist.objects.filter(id=self.artist.id).exists())
+        self.assertEqual(Album.objects.count(), 0)
