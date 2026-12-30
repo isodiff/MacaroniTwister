@@ -203,7 +203,7 @@ erDiagram
 ### Katalog muzyczny (CRUD + wyszukiwanie i filtrowanie)
 | Metoda | Endpoint | Opis | Kody HTTP |
 | :--- | :--- | :--- | :--- |
-| `GET` / `POST` | `/api/genres/` | Lista gatunków / dodanie gatunku (admin) | `200`, `201`, `400`, `403` |
+| `GET` / `POST` | `/api/genres/` | Lista gatunków / dodanie gatunku (admin) | `200`, `201`, `400`, `401`, `403` |
 | `GET` / `POST` | `/api/artists/` | Lista wykonawców (`?search=`, `?country=`) / dodanie (admin) | `200`, `201`, `400`, `403` |
 | `GET` / `PUT` / `PATCH` / `DELETE` | `/api/artists/{id}/` | Szczegóły, edycja i usunięcie wykonawcy | `200`, `204`, `403`, `404` |
 | `POST` / `DELETE` | `/api/artists/{id}/follow/` | Obserwowanie / przestanie obserwowania wykonawcy | `200`, `201`, `204`, `401` |
