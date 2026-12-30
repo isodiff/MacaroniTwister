@@ -3,7 +3,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
-from .models import UserProfile, Genre, Artist, Album
+from .models import UserProfile, Genre, Artist, Album, Track
 
 User = get_user_model()
 
@@ -435,3 +435,148 @@ class AlbumTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Album.objects.filter(id=self.album.id).exists())
+
+class TrackTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="Kacper_Utwory")
+        self.admin = User.objects.create_user(username="Admin_Utwory", is_staff=True)
+        self.rock = Genre.objects.create(name="Rock")
+        self.pop = Genre.objects.create(name="Pop")
+        self.artist = Artist.objects.create(name="Imagine Dragons", country="US")
+        self.other_artist = Artist.objects.create(name="Bastille", country="UK")
+        self.album = Album.objects.create(title="Night Visions", artist=self.artist, release_year=2012)
+        self.track = Track.objects.create(
+            title="Radioactive", artist=self.artist, album=self.album, genre=self.rock,
+            release_year=2012, duration_sec=187, song_url="https://example.com/radioactive"
+        )
+        self.other_track = Track.objects.create( #utwór bez albumu
+            title="Pompeii", artist=self.other_artist, genre=self.pop,
+            release_year=2013, duration_sec=214, song_url="https://example.com/pompeii"
+        )
+        self.url = reverse("catalog:tracks")
+        self.detail_url = reverse("catalog:tracks-details", args=[self.track.id])
+        self.data = { #tylko wymagane pola
+            "title": "Demons",
+            "artist": self.artist.id,
+            "genre": self.rock.id,
+            "release_year": 2012,
+            "duration_sec": 177,
+            "song_url": "https://example.com/demons"
+        }
+
+    def test_track_list_guest(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 2)
+
+    def test_track_search(self):
+        for text in ["radioactive", "imagine", "night"]:
+            with self.subTest(search=text):
+                response = self.client.get(self.url, {"search": text})
+
+                self.assertEqual(response.data["count"], 1)
+                self.assertEqual(response.data["results"][0]["title"], "Radioactive")
+
+    def test_track_filters(self): # kazdy filtr powinien znaleźć tylko Radioactive
+        filters = {
+            "artist": self.artist.id,
+            "album": self.album.id,
+            "genre": self.rock.id,
+            "year": 2012
+        }
+        for name, value in filters.items():
+            with self.subTest(filter=name):
+                response = self.client.get(self.url, {name: value})
+
+                self.assertEqual(response.data["count"], 1)
+                self.assertEqual(response.data["results"][0]["title"], "Radioactive")
+
+    def test_track_ordering(self):
+        shortest = self.client.get(self.url, {"ordering": "duration_sec"})
+        longest = self.client.get(self.url, {"ordering": "-duration_sec"})
+
+        self.assertEqual(shortest.data["results"][0]["title"], "Radioactive")
+        self.assertEqual(longest.data["results"][0]["title"], "Pompeii")
+
+    def test_track_create_guest(self):
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Track.objects.count(), 2)
+
+    def test_track_create_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Track.objects.count(), 2)
+
+    def test_track_create_admin(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["artist_name"], "Imagine Dragons")
+        self.assertEqual(response.data["genre_name"], "Rock")
+        self.assertIsNone(response.data["album"])
+        self.assertTrue(Track.objects.filter(title="Demons").exists())
+
+    def test_track_create_featured_artists(self):
+        self.client.force_authenticate(user=self.admin)
+        self.data["featured_artists"] = [self.other_artist.id]
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        track = Track.objects.get(title="Demons")
+        self.assertIn(self.other_artist, track.featured_artists.all())
+
+    def test_track_missing_song_url(self): # link do utworu jest wymagany
+        self.client.force_authenticate(user=self.admin)
+        del self.data["song_url"]
+        response = self.client.post(self.url, self.data)
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("song_url", response.data)
+
+    def test_track_details(self):
+        response = self.client.get(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["title"], "Radioactive")
+        self.assertEqual(response.data["album_title"], "Night Visions")
+
+    def test_track_not_found(self):
+        response = self.client.get(reverse("catalog:tracks-details", args=[999]))
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_track_update_admin(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.patch(self.detail_url, {"title": "Radioactive (Live)"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.track.refresh_from_db()
+        self.assertEqual(self.track.title, "Radioactive (Live)")
+
+    def test_track_delete_user(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(Track.objects.count(), 2)
+
+    def test_track_delete_admin(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.delete(self.detail_url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Track.objects.filter(id=self.track.id).exists())
+
+    def test_track_stays_after_album_delete(self): #usunięcie albumu nie usuwa utworu
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.delete(reverse("catalog:albums-details", args=[self.album.id]))
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.track.refresh_from_db()
+        self.assertIsNone(self.track.album)
