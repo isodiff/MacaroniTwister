@@ -48,6 +48,7 @@ class RegisterTests(APITestCase):
         self.assertIn("username", response.data)
         self.assertEqual(User.objects.count(), 1) #tu jeden bo jest już utworzony jeden uzytkownik i nie da sie dodac drugiego o tej samej nazwie
 
+
 class LoginTests(APITestCase):
     def setUp(self):
         self.url = reverse("catalog:login")
@@ -95,3 +96,34 @@ class LoginTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertNotIn("token", response.data)
         self.assertIn("password", response.data)
+
+
+class LogoutTests(APITestCase):
+    def setUp(self):
+        self.url = reverse("catalog:logout")
+        self.password = "MocneHaslo3!"
+        self.user = User.objects.create_user(username="Kacper3", password=self.password)
+        self.token = Token.objects.create(user=self.user)
+
+    def test_logout_success(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}") #wysyłanie tokenu
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertEqual(Token.objects.count(), 0)
+
+    def test_logout_without_token(self):
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Token.objects.count(), 1)
+
+    def test_logout_token_stops_working(self):
+        self.client.credentials(HTTP_AUTORIZATION=f"Token {self.token.key}")
+
+        first = self.client.post(self.url) #udane wylogowanie (usuwa token z bazy)
+        second = self.client.post(self.url) #używa tokenu, którego nie ma w bazie więc klops
+
+        self.assertEqual(first.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Token.objects.count(), 1)
+
